@@ -1,37 +1,41 @@
-# Loon 小黑盒每日自动签到
+# Loon-Plugins
 
-一个 Loon 插件 + 两个脚本：打开小黑盒 App 自动保存登录态，每天 **00:05** 自动签到并推送通知。
-
-## 安装
-
-在 Loon 中把下面的插件地址添加到「插件」：
+Loon 插件与分流规则合集。
 
 ```
-https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/xiaoheihe-sign.lpx
+。
+├── 插件/
+│   ├── xiaoheihe-sign.lpx   # 小黑盒每日自动签到（插件入口）
+│   ├── heybox_cookie.js     # 登录态捕获脚本
+│   └── heybox_sign.js       # 每日 00:05 签到脚本
+└── 规则/
+    ├── 直连分流转换.list
+    ├── 直连规则.list
+    └── 追剧分流.list
 ```
 
-安装后：
+## 插件
 
-1. 打开一次**小黑盒 App**（进入首页即可），插件会通过 MITM 自动捕获登录 Cookie 并保存到 Loon 本地存储（`heybox_auth_v1`）。
-2. 之后每天 00:05 自动执行签到，结果通过 Loon 通知提示（例如「恭喜你签到成功，已获得 55H币」或「今日已签到」）。
+### 小黑盒每日自动签到
+
+插件地址（Loon → 插件 → 添加）：
+
+```
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/xiaoheihe-sign.lpx
+```
+
+1. 安装后打开一次**小黑盒 App**（进入首页即可），插件会自动捕获登录 Cookie 并保存到 Loon 本地存储（`heybox_auth_v1`）。
+2. 每天 **00:05** 自动签到，结果通过 Loon 通知提示（如「恭喜你签到成功，已获得 55H币」或「今日已签到」）。
 3. Loon 需要保持后台运行且 VPN 开启（cron 由 Loon 触发）。
 
-## 文件说明
+原理：小黑盒 App 接口需要 `hkey`（签名）与 `_rnd` 校验参数。脚本在本地按 Android 1.3.402 的签名协议计算（HMAC-SHA512 + 定制 SHA-512 + CRC32），请求时声明 `version=1.3.402`，并使用账号 Cookie（`pkey`、`x_xhh_tokenid`）与设备标识（`heybox_id`、`device_id`）。Cookie 只保存在本机 Loon 持久化存储中，不会上传到任何服务器。
 
-| 文件 | 作用 |
+## 规则
+
+Loon → 规则 → 远程规则 里添加（或直接复制链接）：
+
+| 规则 | 地址 |
 | --- | --- |
-| `xiaoheihe-sign.lpx` | Loon 插件：注册请求脚本（抓登录态）、每天 00:05 的 cron（签到）、MITM 域名 `api.xiaoheihe.cn` |
-| `heybox_cookie.js` | http-request 脚本：从 `api.xiaoheihe.cn` 请求的 Cookie / query 中提取 `pkey`、`x_xhh_tokenid`、`heybox_id`、`device_id` 并保存 |
-| `heybox_sign.js` | cron 脚本：读取登录态 → 本地生成签名 → 调 `/task/sign_v3/sign` → 轮询 `/task/sign_v4/get_sign_state` → 通知结果 |
-
-## 原理（简要）
-
-小黑盒 App 接口需要 `hkey`（签名）与 `_rnd` 两个校验参数。本脚本在本地按 **Android 1.3.402** 的签名协议计算（HMAC-SHA512 + 定制 SHA-512 + CRC32），请求参数声明 `version=1.3.402`，并使用你账号的 Cookie（`pkey`、`x_xhh_tokenid`）与设备标识（`heybox_id`、`device_id`）。这样无需依赖第三方签名服务。
-
-> 仅用于个人账号每日签到的自动化，Cookie 只保存在本机 Loon 持久化存储中，不会上传到任何服务器。
-
-## 常见问题
-
-- **没有收到通知 / 提示「未找到登录态」**：打开一次小黑盒 App 首页，让插件捕获登录态。若仍未捕获，确认 Loon 已开启 MITM 且证书可用。
-- **提示「登录态已失效」**：在小黑盒 App 里重新登录，再打开一次首页即可刷新。
-- **修改签到时间**：编辑插件里的 `cron "0 5 0 ? * *"`，格式为 `秒 分 时 日 月 周`。
+| 直连规则.list | `https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E8%A7%84%E5%88%99/%E7%9B%B4%E8%BF%9E%E8%A7%84%E5%88%99.list` |
+| 追剧分流.list | `https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E8%A7%84%E5%88%99/%E8%BF%BD%E5%89%A7%E5%88%86%E6%B5%81.list` |
+| 直连分流转换.list | `https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E8%A7%84%E5%88%99/%E7%9B%B4%E8%BF%9E%E5%88%86%E6%B5%81%E8%BD%AC%E6%8D%A2.list` |
