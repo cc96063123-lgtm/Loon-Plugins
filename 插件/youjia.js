@@ -220,8 +220,8 @@ async function main() {
     }
 
     // ── 组装：一行一个油品，数字右对齐 ──
-    const pad = v => (v === null || v === undefined) ? "  --" : v.toFixed(2).padStart(5);
-    const row = (dot, label, v) => dot + " " + label + "  " + pad(v) + " 元/升";
+    const pad = v => (v === null || v === undefined) ? "--" : v.toFixed(2);
+    const row = (dot, label, v) => dot + " " + label + " " + pad(v) + " 元/升";
     const body = [
         row("⛽️", "92号", oil.p92),
         row("⛽️", "95号", oil.p95),
