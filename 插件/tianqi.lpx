@@ -1,0 +1,17 @@
+#!name=今日天气
+#!desc=全国城市实时天气（数据源 t.weather.sojson.com）。在下方「城市代码」填 9 位城市代码，每天定时推送天气通知。
+#!author=qiqi[https://github.com/cc96063123-lgtm]
+#!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
+#!icon=https://raw.githubusercontent.com/1clxiso/loon-icons/main/AppleWeather.png
+#!tag=查询,天气
+#!loon_version=3.5.5(1029)
+#!date=2026-12-21 00:30
+#!type=normal
+
+[Argument]
+city = input,"101101012",type=string,tag=城市代码,desc=9 位城市代码（北京 101010100、太原 101100101、静乐 101101012、上海 101020100），完整列表见脚本注释
+cron_time = input,"17 7-19/4 * * *",type=string,tag=定时,desc=五段 Cron：分 时 日 月 周。默认每天 7/11/15/19 点各查一次
+notify_switch = switch,true,tag=推送通知,desc=关闭后不弹通知（只写日志）
+
+[Script]
+cron ${cron_time} then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/tianqi.js", {${city}, ${notify_switch}}) with tag="今日天气", timeout=30

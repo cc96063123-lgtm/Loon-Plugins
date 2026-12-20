@@ -9,6 +9,7 @@ Loon 插件与分流规则合集。
   - [heybox_cookie.js](插件/heybox_cookie.js) · [heybox_sign.js](插件/heybox_sign.js)
   - [油价查询（youjia.lpx）](插件/youjia.lpx)
   - [youjia.js](插件/youjia.js) · 插件图标 [youjiacx.png](插件/img/youjiacx.png)
+  - [今日天气（tianqi.lpx）](插件/tianqi.lpx) · [tianqi.js](插件/tianqi.js)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
   - [追剧分流.list](规则/追剧分流.list)
@@ -27,6 +28,18 @@ Loon 插件与分流规则合集。
 ```
 
 ## 插件
+
+### 今日天气
+
+插件地址（Loon → 插件 → 添加）：
+
+```
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/tianqi.lpx
+```
+
+- 数据源 `t.weather.sojson.com`，在插件设置里填「城市代码」（默认 静乐 101101012；北京 101010100、太原 101100101、上海 101020100，完整列表见脚本注释）。
+- 定时默认 `17 7-19/4 * * *`（每天 7/11/15/19 点），可在插件设置改；可关闭推送。
+- 原脚本来自 yfamilys.com/plugin/tianqi.js，此副本仅做了 [Argument] 参数化适配。
 
 ### 油价查询
 
