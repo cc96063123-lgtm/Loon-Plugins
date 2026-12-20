@@ -260,7 +260,7 @@ function httpGet(url, headers) {
         reject(new Error(err && (err.error || err.message) ? (err.error || err.message) : String(err)));
       });
     } else if (typeof $httpClient !== "undefined" && $httpClient) {
-      $httpClient.get({ url: url, headers: headers, timeout: 20 }, function (err, res, body) {
+      $httpClient.get({ url: url, headers: headers }, function (err, res, body) {
         if (err) reject(new Error(String(err)));
         else resolve({ status: (res && res.status) || 200, body: body || "" });
       });
