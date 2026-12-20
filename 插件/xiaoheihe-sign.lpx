@@ -6,7 +6,8 @@
 #!system_version=
 #!loon_version=3.5.5(1029)
 #!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
-#!date=2026-12-20 21:40:00
+#!icon=https://raw.githubusercontent.com/1clxiso/loon-icons/main/XiaoHeiHe.png
+#!date=2026-12-20 22:10:00
 
 [Script]
 request if ${url} ~= /^https:\/\/api\.xiaoheihe\.cn\//i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/heybox_cookie.js") with tag="小黑盒登录态捕获", timeout=10, requires_body=false
