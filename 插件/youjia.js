@@ -221,12 +221,12 @@ async function main() {
 
     // ── 组装：一行一个油品，数字右对齐 ──
     const pad = v => (v === null || v === undefined) ? "  --" : v.toFixed(2).padStart(5);
-    const row = (dot, label, v) => (dot ? dot + " " : "") + label + "  " + pad(v) + " 元/升";
+    const row = (dot, label, v) => (dot ? dot + " " : "") + label + "　" + pad(v) + " 元/升";
     const body = [
-        row("⛽️", "92号", oil.p92),
-        row("⛽️", "95号", oil.p95),
-        row("⛽️", "98号", oil.p98),
-        row("🛢️", "柴油", oil.diesel),
+        row("", "92号", oil.p92),
+        row("", "95号", oil.p95),
+        row("", "98号", oil.p98),
+        row("", "柴油", oil.diesel),
     ].join("\n");
 
     const regionLabel = oil.regionName || region;
@@ -236,10 +236,10 @@ async function main() {
 
     // ── 日志：与通知同格式 + 趋势全文 + 数据源 ──
     console.log("[DATA] " + regionLabel + " · " + fmtNow() + (fromCache ? " （缓存）" : ""));
-    console.log("[DATA] " + row("⛽️", "92号", oil.p92));
-    console.log("[DATA] " + row("⛽️", "95号", oil.p95));
-    console.log("[DATA] " + row("⛽️", "98号", oil.p98));
-    console.log("[DATA] " + row("🛢️", "柴油", oil.diesel));
+    console.log("[DATA] " + row("", "92号", oil.p92));
+    console.log("[DATA] " + row("", "95号", oil.p95));
+    console.log("[DATA] " + row("", "98号", oil.p98));
+    console.log("[DATA] " + row("", "柴油", oil.diesel));
     if (oil.trendInfo) console.log("[DATA] 📈 " + oil.trendInfo);
     if (fromCache) console.log("[DATA] ⚠️ 本次数据来自缓存（网络异常）");
     console.log("[DATA] 🔗 " + url);

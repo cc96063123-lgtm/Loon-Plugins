@@ -1,11 +1,11 @@
 #!name=油价查询
-#!desc=全国实时油价（数据源 qiyoujiage.com）。在下方「地区」填地区名（中文或拼音），每天定时推送油价通知。原版：mosenwoek/proxy_app（Egern 群友、mosen、moyan）
+#!desc=全国实时油价（数据源 qiyoujiage.com）。在下方「地区」填地区名（中文或拼音），每天定时推送油价通知。
 #!author=qiqi[https://github.com/cc96063123-lgtm]
 #!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
 #!icon=https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/img/youjiacx.png
 #!tag=查询,工具
 #!loon_version=3.5.5(1029)
-#!date=2026-12-20 23:10
+#!date=2026-12-20 23:45
 #!type=normal
 
 [Argument]
