@@ -7,6 +7,8 @@ Loon 插件与分流规则合集。
 - 🧩 **插件**
   - [小黑盒每日自动签到（xiaoheihe-sign.lpx）](插件/xiaoheihe-sign.lpx)
   - [heybox_cookie.js](插件/heybox_cookie.js) · [heybox_sign.js](插件/heybox_sign.js)
+  - [油价查询（youjia.lpx）](插件/youjia.lpx)
+  - [youjia.js](插件/youjia.js) · 图标 [youjiacx.png](插件/img/youjiacx.png) · 通知图 [youjia-logo.png](插件/img/youjia-logo.png)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
   - [追剧分流.list](规则/追剧分流.list)
@@ -25,6 +27,18 @@ Loon 插件与分流规则合集。
 ```
 
 ## 插件
+
+### 油价查询
+
+插件地址（Loon → 插件 → 添加）：
+
+```
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/youjia.lpx
+```
+
+- 数据源 `qiyoujiage.com`，在插件设置里填「地区」（默认北京），默认每天 8:00 / 20:00 各推一次通知。
+- 通知带一张油价图片（`mediaUrl` 内嵌 base64，不依赖网络），正文四行分别是 92号 / 95号 / 98号 / 柴油。
+- 原版来自 [mosenwoek/proxy_app](https://github.com/mosenwoek/proxy_app)（原作者 Egern 群友 / mosen / moyan），此副本仅修改了通知图片与文字排版。
 
 ### 小黑盒每日自动签到
 

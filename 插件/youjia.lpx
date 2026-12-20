@@ -1,0 +1,20 @@
+#!name=油价查询
+#!desc=全国实时油价（数据源 qiyoujiage.com）。在下方「地区」填地区名（中文或拼音），每天定时推送油价通知（通知带油价图片）。
+#!author=原作者 Egern群友,mosen修改适配[https://github.com/mosenwoek],moyan,二次修改 cc96063123-lgtm
+#!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
+#!icon=https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/img/youjiacx.png
+#!tag=查询,工具
+#!loon_version=3.5.5(1029)
+#!date=2026-12-20 23:00
+#!type=normal
+
+[Argument]
+region = input,"北京",type=string,tag=地区,desc=填中文（如"北京""广东-深圳"）或拼音路径（如 beijing、guangdong/shenzhen）。留空默认北京
+show_trend = switch,true,tag=显示调价趋势,desc=关闭后通知里不带"下次油价调整"信息
+notify_switch = switch,true,tag=推送通知,desc=关闭后不弹通知（只用于手动刷新缓存）
+cron_time = input,"0 8,20 * * *",type=string,tag=定时,desc=五段 Cron：分 时 日 月 周。默认每天 8 点和 20 点各查一次
+
+[Script]
+
+# 每天 8 点 / 20 点各推一次油价（时间在插件设置里改）
+cron ${cron_time} then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/youjia.js", {${region}, ${show_trend}, ${notify_switch}}) with tag="油价查询", timeout=60
