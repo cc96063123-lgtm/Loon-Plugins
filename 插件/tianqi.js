@@ -45,7 +45,7 @@ $httpClient.get(apiUrl, (error, response, data) => {
   const currentWeather = weatherData.data.forecast[0];
     const degree = s => { const m = String(s || "").match(/-?\d+/); return m ? m[0] : "--"; };
   const tempStr = `${degree(currentWeather.low)}°~${degree(currentWeather.high)}°`;
-  const message = `🏙️城市：${cityInfo.city}　🕰︎更新时间：${String(cityInfo.updateTime || "").trim()}\n🌤︎天气：${currentWeather.type}　🌡︎温度：${tempStr}\n💧湿度：${weatherData.data.shidu}　💨空气质量：${weatherData.data.quality}\n☁️PM2.5：${weatherData.data.pm25}　☁️PM10：${weatherData.data.pm10}\n🪁风向：${currentWeather.fx}　🌪️风力：${currentWeather.fl}\n🌅日出：${currentWeather.sunrise}　🌇日落：${currentWeather.sunset}\n🏷︎Tips：${currentWeather.notice}`;
+  const message = `📍城市：${cityInfo.city}　🕰︎更新时间：${String(cityInfo.updateTime || "").trim()}\n🌤︎天气：${currentWeather.type}　🌡︎温度：${tempStr}\n💧湿度：${weatherData.data.shidu}　💨空气质量：${weatherData.data.quality}\n☁️PM2.5：${weatherData.data.pm25}　☁️PM10：${weatherData.data.pm10}\n🪁风向：${currentWeather.fx}　🌪️风力：${currentWeather.fl}\n🌅日出：${currentWeather.sunrise}　🌇日落：${currentWeather.sunset}\n🏷︎Tips：${currentWeather.notice}`;
 
 
   console.log(message);
