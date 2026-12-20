@@ -2,6 +2,16 @@
 
 Loon 插件与分流规则合集。
 
+## 快速入口（点这里进）
+
+- 🧩 **插件**
+  - [小黑盒每日自动签到（xiaoheihe-sign.lpx）](插件/xiaoheihe-sign.lpx)
+  - [heybox_cookie.js](插件/heybox_cookie.js) · [heybox_sign.js](插件/heybox_sign.js)
+- 📋 **规则**
+  - [直连规则.list](规则/直连规则.list)
+  - [追剧分流.list](规则/追剧分流.list)
+  - [直连分流转换.list](规则/直连分流转换.list)
+
 ```
 。
 ├── 插件/
