@@ -36,7 +36,7 @@ Loon 插件与分流规则合集。
 https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/youjia.lpx
 ```
 
-- 数据源 `qiyoujiage.com`，在插件设置里填「地区」（默认北京），默认每天 8:00 / 20:00 各推一次通知。
+- 数据源 `qiyoujiage.com`，在插件设置里填「地区」（默认北京），默认每天 9:00 推一次通知。
 - 通知正文四行：⛽️ 92号 / ⛽️ 95号 / ⛽️ 98号 / 🛢️ 柴油。
 - 原版来自 [mosenwoek/proxy_app](https://github.com/mosenwoek/proxy_app)（原作者 Egern 群友 / mosen / moyan），此副本修改了图标前缀、地区映射（修复山西/西藏 404）并去掉附图。
 
