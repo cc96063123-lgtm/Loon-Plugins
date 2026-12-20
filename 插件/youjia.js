@@ -220,20 +220,13 @@ async function main() {
     }
 
     // ── 组装：一行一个油品，数字右对齐 ──
-    // 通知字体是比例字体，普通数字宽度不一致会导致列对不齐 → 用全角数字（等宽）保证对齐
-    const fw = str => String(str).replace(/[0-9]/g, d => String.fromCharCode(0xFF10 + (+d)));
-    const pad = v => {
-        if (v === null || v === undefined) return "\u3000\u3000--";
-        const s = fw(v.toFixed(2));
-        return s.length < 5 ? "\u3000" + s : s;
-    };
-    const L1 = fw("92") + "号", L2 = fw("95") + "号", L3 = fw("98") + "号", LD = "柴油\u3000";
-    const row = (dot, label, v) => dot + " " + label + "\u3000" + pad(v) + " 元/升";
+    const pad = v => (v === null || v === undefined) ? "  --" : v.toFixed(2).padStart(5);
+    const row = (dot, label, v) => dot + " " + label + "  " + pad(v) + " 元/升";
     const body = [
-        row("⛽️", L1, oil.p92),
-        row("⛽️", L2, oil.p95),
-        row("⛽️", L3, oil.p98),
-        row("🛢️", LD, oil.diesel),
+        row("⛽️", "92号", oil.p92),
+        row("⛽️", "95号", oil.p95),
+        row("⛽️", "98号", oil.p98),
+        row("🛢️", "柴油", oil.diesel),
     ].join("\n");
 
     const regionLabel = oil.regionName || region;
@@ -243,10 +236,10 @@ async function main() {
 
     // ── 日志：与通知同格式 + 趋势全文 + 数据源 ──
     console.log("[DATA] " + regionLabel + " · " + fmtNow() + (fromCache ? " （缓存）" : ""));
-    console.log("[DATA] " + row("⛽️", L1, oil.p92));
-    console.log("[DATA] " + row("⛽️", L2, oil.p95));
-    console.log("[DATA] " + row("⛽️", L3, oil.p98));
-    console.log("[DATA] " + row("🛢️", LD, oil.diesel));
+    console.log("[DATA] " + row("⛽️", "92号", oil.p92));
+    console.log("[DATA] " + row("⛽️", "95号", oil.p95));
+    console.log("[DATA] " + row("⛽️", "98号", oil.p98));
+    console.log("[DATA] " + row("🛢️", "柴油", oil.diesel));
     if (oil.trendInfo) console.log("[DATA] 📈 " + oil.trendInfo);
     if (fromCache) console.log("[DATA] ⚠️ 本次数据来自缓存（网络异常）");
     console.log("[DATA] 🔗 " + url);
