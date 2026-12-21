@@ -11,6 +11,7 @@ Loon 插件与分流规则合集。
   - [youjia.js](插件/youjia.js) · 插件图标 [youjiacx.png](插件/img/youjiacx.png)
   - [今日天气（tianqi.lpx）](插件/tianqi.lpx) · [tianqi.js](插件/tianqi.js)
   - [Loon 状态（loon-status.lpx）](插件/loon-status.lpx) · [loon_status.js](插件/loon_status.js)
+  - [快手去广告（kuaishou.lpx）](插件/kuaishou.lpx) · [kuaishou_ads.js](插件/kuaishou_ads.js)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
   - [追剧分流.list](规则/追剧分流.list)
@@ -29,6 +30,18 @@ Loon 插件与分流规则合集。
 ```
 
 ## 插件
+
+### 快手去广告
+
+插件地址（Loon → 插件 → 添加）：
+
+```
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou.lpx
+```
+
+- 移植自 son.zhiaon.top 的「快手去广告」（原作者 Servant9527，Surge 模块 2026-12-17 版）。
+- 4 个广告接口直接回 `{}`；6 个接口改写响应：去掉开屏配置、精简侧栏入口、直播 banner、信息流广告、个人页推荐、私信推荐会话。
+- 配合「广告平台拦截器」（BlockAdvertisers，拦截第三方广告联盟域名）效果更好。
 
 ### Loon 状态
 
