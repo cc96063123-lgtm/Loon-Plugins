@@ -9,7 +9,7 @@
 #!date=2026-12-21 21:00:00
 
 [Script]
-request if ${url} ~= /^https:\/\/(apissl|az\d-api(-js|-idc)?)\.(gifshow|ksapisrv)\.com\/rest\/n\/(nearby\/widget\/info|taskCenter\/task\/report|ad\/|live\/feed\/info\/simplelive\/card)(\?|$)/i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou_ads.js") with tag="快手广告接口屏蔽", timeout=10
+request if ${url} ~= /^https:\/\/(apissl|az\d-api(-js|-idc)?)\.(gifshow|ksapisrv)\.com\/rest\/(system\/startup\?|n\/live\/feed\/square\/refresh\?|n\/feed\/(selection|selectionFast)\?|n\/user\/profile\/v2\?|im\/wd\/top\/navigation\/getRecommendedSession\?|n\/nearby\/widget\/info\?|n\/taskCenter\/task\/report\?|n\/live\/feed\/info\/simplelive\/card\?|n\/ad\/)/i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou_ads.js") with tag="快手请求处理", timeout=10
 response if ${url} ~= /^https:\/\/(apissl|az\d-api(-js|-idc)?)\.(gifshow|ksapisrv)\.com\/rest\/(system\/startup|n\/live\/feed\/square\/refresh|n\/feed\/(selection|selectionFast)|n\/user\/profile\/v2|im\/wd\/top\/navigation\/getRecommendedSession)\?/i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou_ads.js") with tag="快手响应去广告", timeout=10, requires_body=true
 
 [MitM]

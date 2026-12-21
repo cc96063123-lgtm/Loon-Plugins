@@ -29,21 +29,47 @@ function isEmptyResponse() {
   return typeof $response === "undefined" || !$response;
 }
 
-function handleRequest(url) {
+function isMockUrl(url) {
+  if (/\/rest\/n\/ad\//i.test(url)) return true;
   for (var i = 0; i < MOCK_PATTERNS.length; i++) {
-    if (MOCK_PATTERNS[i].test(url)) {
-      $done({
-        response: {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-          body: "{}"
-        }
-      });
-      return true;
-    }
+    if (MOCK_PATTERNS[i].test(url)) return true;
   }
-  // 命中 response 脚本但误进入 request 阶段：放行
   return false;
+}
+
+function isRewriteUrl(url) {
+  return /\/rest\/system\/startup\?/i.test(url) ||
+    /\/rest\/n\/live\/feed\/square\/refresh\?/i.test(url) ||
+    /\/rest\/n\/feed\/(selection|selectionFast)\?/i.test(url) ||
+    /\/rest\/n\/user\/profile\/v2\?/i.test(url) ||
+    /\/rest\/im\/wd\/top\/navigation\/getRecommendedSession\?/i.test(url);
+}
+
+function handleRequest(url) {
+  if (isMockUrl(url)) {
+    $done({
+      response: {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }
+    });
+    return;
+  }
+  if (isRewriteUrl(url)) {
+    // 快手部分接口会返回 br-dc（带自定义字典的 brotli），Loon 无法解开。
+    // 请求阶段把 br 去掉，服务器就会回 gzip/明文，响应脚本才能正常改写。
+    var headers = {};
+    var src = ($request && $request.headers) || {};
+    for (var k in src) {
+      if (k.toLowerCase() === "accept-encoding") continue;
+      headers[k] = src[k];
+    }
+    headers["Accept-Encoding"] = "gzip, deflate";
+    $done({ headers: headers });
+    return;
+  }
+  $done({});
 }
 
 function handleResponse(url) {
@@ -51,7 +77,7 @@ function handleResponse(url) {
   try { body = $response.body; } catch (e) { body = null; }
   if (typeof body !== "string" || !body) { $done({}); return; }
   var json = null;
-  try { json = JSON.parse(body); } catch (e) { $done({}); return; }
+  try { json = JSON.parse(body); } catch (e) { json = null; }
   if (!json || typeof json !== "object") { $done({}); return; }
 
   try {
@@ -77,9 +103,13 @@ function handleResponse(url) {
       delete json.postRecommends;
     } else if (/\/rest\/im\/wd\/top\/navigation\/getRecommendedSession\?/i.test(url)) {
       if (json.data && typeof json.data === "object") delete json.data.operationRecommendationList;
+    } else {
+      $done({});
+      return;
     }
   } catch (e) {
-    // 修改失败就原样放行
+    $done({});
+    return;
   }
 
   $done({ body: JSON.stringify(json) });
@@ -90,7 +120,7 @@ try {
   if (!url) {
     $done({});
   } else if (isEmptyResponse()) {
-    if (!handleRequest(url)) $done({});
+    handleRequest(url);
   } else {
     handleResponse(url);
   }
