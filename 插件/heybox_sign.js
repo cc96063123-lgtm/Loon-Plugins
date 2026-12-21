@@ -357,6 +357,543 @@ function pollSignState(auth, attempt) {
   });
 }
 
+// ---------------- 每日分享任务（/bbs/app/feeds 等 web 接口 + data_report 上报） ----------------
+
+var SHARE_TASK_NAMES = { "1": "分享帖子", "19": "分享游戏", "31": "分享评价" };
+var HEYBOX_WEB_UA = "Mozilla/5.0 (Linux; Android 14; Android; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.7499.192 Mobile Safari/537.36";
+
+function randBytes(n) {
+  var b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return b;
+}
+function bytesToHex(b) {
+  var s = "";
+  for (var i = 0; i < b.length; i++) s += ("0" + b[i].toString(16)).slice(-2);
+  return s;
+}
+function uuidv4() {
+  var a = randBytes(16);
+  a[6] = (a[6] & 15) | 64;
+  a[8] = (a[8] & 63) | 128;
+  var h = bytesToHex(a);
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
+function bytesToBase64(bytes) {
+  var s = "";
+  for (var i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+  }
+  return btoa(s);
+}
+function base64ToBytes(s) {
+  var clean = s.replace(/\s/g, "");
+  while (clean.length % 4) clean += "=";
+  var bin = atob(clean);
+  var out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function androidBase64(bytes) {
+  var s = bytesToBase64(bytes);
+  return (s.match(/.{1,76}/g) || []).join("\n") + "\n";
+}
+
+// ---- MD5 ----
+var MD5_SHIFT = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+var MD5_K = [];
+(function () {
+  for (var i = 0; i < 64; i++) MD5_K.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+})();
+function md5Hex(text) {
+  var input = new TextEncoder().encode(text), n = input.length;
+  var total = ((n + 9 + 63) >> 6) << 6;
+  var data = new Uint8Array(total);
+  data.set(input);
+  data[n] = 128;
+  var bits = BigInt(n) * BigInt(8);
+  for (var i = 0; i < 8; i++) data[total - 8 + i] = Number((bits >> BigInt(i * 8)) & BigInt(255));
+  var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (var off = 0; off < total; off += 64) {
+    var a = a0, b = b0, c = c0, d = d0;
+    var M = [];
+    for (var j = 0; j < 16; j++) {
+      M.push((data[off + j * 4] | (data[off + j * 4 + 1] << 8) | (data[off + j * 4 + 2] << 16) | (data[off + j * 4 + 3] << 24)) >>> 0);
+    }
+    for (var k = 0; k < 64; k++) {
+      var F, g;
+      if (k < 16) { F = (b & c) | (~b & d); g = k; }
+      else if (k < 32) { F = (d & b) | (~d & c); g = (5 * k + 1) % 16; }
+      else if (k < 48) { F = b ^ c ^ d; g = (3 * k + 5) % 16; }
+      else { F = c ^ (b | ~d); g = (7 * k) % 16; }
+      var x = (a + F + MD5_K[k] + M[g]) | 0;
+      var sh = MD5_SHIFT[k];
+      var rot = (x << sh) | (x >>> (32 - sh));
+      a = d; d = c; c = b; b = (b + rot) | 0;
+    }
+    a0 = (a0 + a) | 0; b0 = (b0 + b) | 0; c0 = (c0 + c) | 0; d0 = (d0 + d) | 0;
+  }
+  return [a0, b0, c0, d0].map(function (x) {
+    return [x & 255, (x >>> 8) & 255, (x >>> 16) & 255, (x >>> 24) & 255].map(function (v) {
+      return ("0" + v.toString(16)).slice(-2);
+    }).join("");
+  }).join("");
+}
+
+// ---- CRC32（反射多项式）----
+function crc32Ref(bytes, polynomial) {
+  var crc = 0xffffffff;
+  for (var i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (var bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? polynomial : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+// ---- 未压缩的 gzip 块（store）----
+function gzipStore(bytes) {
+  if (bytes.length > 65535) throw new Error("上报内容过长");
+  var n = bytes.length;
+  var out = new Uint8Array(10 + 5 + n + 8);
+  out.set([31, 139, 8, 0, 0, 0, 0, 0, 0, 255], 0);
+  out[10] = 1;
+  out[11] = n & 255;
+  out[12] = (n >>> 8) & 255;
+  var inv = (~n) & 65535;
+  out[13] = inv & 255;
+  out[14] = inv >>> 8;
+  out.set(bytes, 15);
+  var crc = crc32Ref(bytes, 0xedb88320);
+  var p = 15 + n;
+  for (var i = 0; i < 4; i++) out[p + i] = (crc >>> (8 * i)) & 255;
+  var size = n >>> 0;
+  for (var j = 0; j < 4; j++) out[p + 4 + j] = (size >>> (8 * j)) & 255;
+  return out;
+}
+
+// ---- AES-128-CBC（纯 JS）----
+var AES_SBOX = (function () {
+  function xtime(a) { return ((a << 1) ^ ((a & 0x80) ? 0x1b : 0)) & 0xff; }
+  function mul(a, b) {
+    var p = 0;
+    for (var i = 0; i < 8; i++) {
+      if (b & 1) p ^= a;
+      a = xtime(a);
+      b >>= 1;
+    }
+    return p;
+  }
+  function rotl(v, n) { return ((v << n) | (v >> (8 - n))) & 0xff; }
+  function inv(a) {
+    if (!a) return 0;
+    var r = 1;
+    for (var i = 0; i < 254; i++) r = mul(r, a);
+    return r;
+  }
+  var sbox = [];
+  for (var x = 0; x < 256; x++) {
+    var s = inv(x);
+    sbox.push((s ^ rotl(s, 1) ^ rotl(s, 2) ^ rotl(s, 3) ^ rotl(s, 4) ^ 0x63) & 0xff);
+  }
+  return sbox;
+})();
+var AES_RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+
+function aesExpandKey(key) {
+  var w = new Uint8Array(176);
+  w.set(key, 0);
+  for (var i = 16; i < 176; i += 4) {
+    var t0 = w[i - 4], t1 = w[i - 3], t2 = w[i - 2], t3 = w[i - 1];
+    if (i % 16 === 0) {
+      var tmp = t0;
+      t0 = AES_SBOX[t1] ^ AES_RCON[i / 16 - 1];
+      t1 = AES_SBOX[t2];
+      t2 = AES_SBOX[t3];
+      t3 = AES_SBOX[tmp];
+    }
+    w[i] = w[i - 16] ^ t0;
+    w[i + 1] = w[i - 15] ^ t1;
+    w[i + 2] = w[i - 14] ^ t2;
+    w[i + 3] = w[i - 13] ^ t3;
+  }
+  return w;
+}
+function gfMul(a, b) {
+  var p = 0;
+  for (var i = 0; i < 8; i++) {
+    if (b & 1) p ^= a;
+    var hi = a & 0x80;
+    a = (a << 1) & 0xff;
+    if (hi) a ^= 0x1b;
+    b >>= 1;
+  }
+  return p;
+}
+function aesEncryptBlock(input, rk) {
+  var s = new Uint8Array(16);
+  s.set(input);
+  for (var i = 0; i < 16; i++) s[i] ^= rk[i];
+  for (var round = 1; round <= 10; round++) {
+    for (var j = 0; j < 16; j++) s[j] = AES_SBOX[s[j]];
+    var t;
+    t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
+    t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
+    t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
+    if (round !== 10) {
+      for (var c = 0; c < 4; c++) {
+        var i0 = 4 * c;
+        var a0 = s[i0], a1 = s[i0 + 1], a2 = s[i0 + 2], a3 = s[i0 + 3];
+        s[i0] = gfMul(a0, 2) ^ gfMul(a1, 3) ^ a2 ^ a3;
+        s[i0 + 1] = a0 ^ gfMul(a1, 2) ^ gfMul(a2, 3) ^ a3;
+        s[i0 + 2] = a0 ^ a1 ^ gfMul(a2, 2) ^ gfMul(a3, 3);
+        s[i0 + 3] = gfMul(a0, 3) ^ a1 ^ a2 ^ gfMul(a3, 2);
+      }
+    }
+    for (var k = 0; k < 16; k++) s[k] ^= rk[round * 16 + k];
+  }
+  return s;
+}
+function aesCbcEncrypt(keyBytes, ivBytes, data) {
+  var rk = aesExpandKey(keyBytes);
+  var pad = 16 - (data.length % 16);
+  var total = data.length + pad;
+  var out = new Uint8Array(total);
+  var prev = new Uint8Array(ivBytes);
+  var block = new Uint8Array(16);
+  for (var off = 0; off < total; off += 16) {
+    for (var j = 0; j < 16; j++) {
+      var v = (off + j < data.length) ? data[off + j] : pad;
+      block[j] = v ^ prev[j];
+    }
+    var enc = aesEncryptBlock(block, rk);
+    out.set(enc, off);
+    prev = enc;
+  }
+  return out;
+}
+
+// ---- RSA PKCS#1 v1.5 ----
+var RSA_N_B64URL = "2YI1cAIik42eeZxvpluq900lOBArzWKgzCEv24Qo9kGh-RiPymW9kwafggb1I_UixZ5iUNJMx8x6BmQkPPFXrwn3xeyXjxhfXJikKqLZX0ym1eKMVeYi8-yUhum_1YOwF7a06JTbVrGvB4gdLSNGApWGkJTl5uFMS3ksUMEhRE8";
+function bytesToBigInt(b) {
+  var x = BigInt(0);
+  for (var i = 0; i < b.length; i++) x = (x << BigInt(8)) | BigInt(b[i]);
+  return x;
+}
+function bigIntToBytes(x, n) {
+  var a = new Uint8Array(n);
+  for (var i = n - 1; i >= 0; i--) {
+    a[i] = Number(x & BigInt(255));
+    x >>= BigInt(8);
+  }
+  return a;
+}
+function modPow(b, e, m) {
+  var r = BigInt(1);
+  b = b % m;
+  while (e > BigInt(0)) {
+    if (e & BigInt(1)) r = (r * b) % m;
+    b = (b * b) % m;
+    e >>= BigInt(1);
+  }
+  return r;
+}
+function rsaPkcs1Encrypt(message) {
+  var modulusBytes = base64ToBytes(RSA_N_B64URL.replace(/-/g, "+").replace(/_/g, "/"));
+  var k = modulusBytes.length;
+  var ps = new Uint8Array(k - message.length - 3);
+  var i = 0;
+  while (i < ps.length) {
+    var z = randBytes(Math.min(64, ps.length - i));
+    for (var j = 0; j < z.length && i < ps.length; j++) if (z[j]) ps[i++] = z[j];
+  }
+  var em = new Uint8Array(k);
+  em[0] = 0;
+  em[1] = 2;
+  em.set(ps, 2);
+  em[2 + ps.length] = 0;
+  em.set(message, 3 + ps.length);
+  var m = bytesToBigInt(modulusBytes);
+  var c = modPow(bytesToBigInt(em), BigInt(65537), m);
+  return bigIntToBytes(c, k);
+}
+
+function encryptReport(events, time) {
+  var keyBytes = randBytes(8);
+  var aesKey = bytesToHex(keyBytes); // 16 ascii chars
+  var payload = gzipStore(new TextEncoder().encode(JSON.stringify({ events: events })));
+  var encrypted = aesCbcEncrypt(new TextEncoder().encode(aesKey), new TextEncoder().encode("abcdefghijklmnop"), payload);
+  var data = androidBase64(encrypted);
+  var key = androidBase64(rsaPkcs1Encrypt(new TextEncoder().encode(aesKey)));
+  return { data: data, key: key, sid: md5Hex(key + time) + md5Hex(data), time: time };
+}
+
+function shareEvent(action, content, sessionId, time) {
+  var addition = {};
+  for (var k in content) addition[k] = content[k];
+  if (action !== "show") addition.plat = "WechatSession";
+  addition.h_session_id = sessionId;
+  return {
+    type: action === "tap" ? "4" : "3",
+    path: "/share/behavior/" + action,
+    time: String(time),
+    addition: addition
+  };
+}
+
+// ---- Web 签名 ----
+var WEB_ALPHA = "AB45STUVWZEFGJ6CH01D237IXYPQRKLMN89";
+function normalizeSlashPath(path) {
+  return "/" + String(path).split("/").filter(function (x) { return !!x; }).join("/") + "/";
+}
+function mapChars(text, chars) {
+  var out = "";
+  for (var i = 0; i < text.length; i++) out += chars[text.charCodeAt(i) % chars.length];
+  return out;
+}
+function webSignature(path, time, nonce) {
+  var parts = [
+    mapChars(String(time + 1), WEB_ALPHA.slice(0, -2)),
+    mapChars(normalizeSlashPath(path), WEB_ALPHA),
+    mapChars(nonce, WEB_ALPHA)
+  ];
+  var mixed = "";
+  var maxLen = Math.max(parts[0].length, parts[1].length, parts[2].length);
+  for (var i = 0; i < maxLen; i++) {
+    for (var p = 0; p < 3; p++) if (i < parts[p].length) mixed += parts[p][i];
+  }
+  var digest = md5Hex(mixed.slice(0, 20));
+  var input = [];
+  for (var j = 0; j < 6; j++) input.push(digest.charCodeAt(digest.length - 6 + j));
+  function dbl(n) { return (n & 128) ? (((n << 1) ^ 27) & 255) : (n << 1); }
+  function triple(n) { return dbl(n) ^ n; }
+  function kk(n) { return triple(dbl(n)); }
+  function cc(n) { return kk(triple(dbl(n))); }
+  function ss(n) { return cc(n) ^ kk(n) ^ triple(n); }
+  var transforms = [ss, cc, kk, triple];
+  var tail = 0;
+  for (var a = 4; a < 6; a++) tail += input[a];
+  var total = tail;
+  for (var row = 0; row < 4; row++) {
+    for (var col = 0; col < 4; col++) total += input[col] ^ transforms[(col - row + 4) % 4](input[col]);
+  }
+  var suffix = String(total % 100);
+  if (suffix.length < 2) suffix = "0" + suffix;
+  return {
+    hkey: mapChars(digest.slice(0, 5), WEB_ALPHA.slice(0, -4)) + suffix,
+    _time: String(time),
+    nonce: nonce
+  };
+}
+
+function queryString(q) {
+  var parts = [];
+  for (var k in q) {
+    if (q[k] === undefined || q[k] === null) continue;
+    parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(String(q[k])));
+  }
+  return parts.join("&");
+}
+
+function httpPost(url, body, headers) {
+  return new Promise(function (resolve, reject) {
+    if (typeof $httpClient !== "undefined" && $httpClient) {
+      $httpClient.post({ url: url, headers: headers, body: body }, function (err, res, data) {
+        if (err) reject(new Error(String(err)));
+        else resolve({ status: (res && res.status) || 200, body: data || "" });
+      });
+    } else {
+      reject(new Error("当前环境不支持网络请求"));
+    }
+  });
+}
+
+function webHeaders(auth, hasBody) {
+  var h = {
+    "User-Agent": HEYBOX_WEB_UA,
+    "Accept": "application/json, text/plain, */*",
+    "Origin": "https://web.xiaoheihe.cn",
+    "Referer": "https://web.xiaoheihe.cn/",
+    "X-Requested-With": "com.max.xiaoheihe",
+    "Cookie": "pkey=" + auth.pkey + "; x_xhh_tokenid=" + auth.tokenid + "; x_pkey=" + auth.pkey + "; x_heybox_id=" + auth.heybox_id
+  };
+  if (hasBody) h["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
+  return h;
+}
+
+function webRequest(auth, path, extra, host, body) {
+  var time = Math.floor(Date.now() / 1000);
+  var nonce = bytesToHex(randBytes(16)).toUpperCase();
+  var sig = webSignature(path, time, nonce);
+  var q = {
+    app: "heybox",
+    os_type: "web",
+    x_app: "heybox",
+    x_client_type: "web",
+    x_os_type: "Android",
+    x_client_version: HEYBOX_APP_VERSION,
+    version: HEYBOX_APP_VERSION,
+    heybox_id: auth.heybox_id
+  };
+  if (extra) for (var k in extra) if (extra[k] !== undefined && extra[k] !== null) q[k] = extra[k];
+  q.hkey = sig.hkey;
+  q._time = sig._time;
+  q.nonce = sig.nonce;
+  var url = "https://" + host + path + "?" + queryString(q);
+  var headers = webHeaders(auth, body !== undefined);
+  var p = body !== undefined ? httpPost(url, body, headers) : httpGet(url, headers);
+  return p.then(function (res) {
+    var data = null;
+    try { data = JSON.parse(res.body); } catch (e) { data = null; }
+    if (!data || data.status !== "ok") {
+      throw new Error("接口失败 " + path + " (" + ((data && data.status) || res.status) + ")");
+    }
+    return data.result;
+  });
+}
+
+function reportEvent(auth, event) {
+  var time = String(Math.floor(Date.now() / 1000));
+  var enc = encryptReport([event], time);
+  var sessionId = (event && event.addition && event.addition.h_session_id) || uuidv4();
+  var path = "/account/data_report/";
+  var sig = heyboxSign(path, time, auth.device_id + auth.heybox_id, HEYBOX_OS_VERSION, HEYBOX_APP_VERSION, "14");
+  var params = buildParams(auth, path, sig);
+  params.type = "104";
+  params.time_ = time;
+  params.session_id = sessionId;
+  var url = "https://data.xiaoheihe.cn" + path + "?" + heyboxQuery(params);
+  var headers = buildHeaders(auth);
+  headers["Content-Type"] = "application/x-www-form-urlencoded";
+  var body = "data=" + encodeURIComponent(enc.data) + "&key=" + encodeURIComponent(enc.key) + "&sid=" + encodeURIComponent(enc.sid);
+  return httpPost(url, body, headers).then(function (res) {
+    var d = null;
+    try { d = JSON.parse(res.body); } catch (e) { d = null; }
+    if (!d || d.status !== "ok") {
+      throw new Error("上报失败 " + ((d && (d.msg || d.status)) || res.status));
+    }
+    return d;
+  });
+}
+
+function findGames(node, out) {
+  if (!out) out = [];
+  if (!node || typeof node !== "object") return out;
+  if (node.appid && node.h_src) {
+    var id = String(node.appid);
+    var dup = false;
+    for (var i = 0; i < out.length; i++) if (out[i].app_id === id) dup = true;
+    if (!dup) out.push({ app_id: id, h_src: String(node.h_src) });
+  }
+  for (var k in node) {
+    var v = node[k];
+    if (v && typeof v === "object") findGames(v, out);
+  }
+  return out;
+}
+
+async function nativeGet(auth, path, extra) {
+  var now = String(Math.floor(Date.now() / 1000));
+  var p = path.slice(-1) === "/" ? path : path + "/";
+  var sig = heyboxSign(p, now, auth.device_id + auth.heybox_id, HEYBOX_OS_VERSION, HEYBOX_APP_VERSION, "14");
+  var params = buildParams(auth, p, sig);
+  if (extra) for (var k in extra) if (extra[k] !== undefined && extra[k] !== null) params[k] = extra[k];
+  var res = await httpGet(HEYBOX_API + path + "?" + heyboxQuery(params), buildHeaders(auth));
+  var data = null;
+  try { data = JSON.parse(res.body); } catch (e) { data = null; }
+  if (!data || data.status !== "ok") {
+    throw new Error("接口失败 " + path + " (" + ((data && data.status) || res.status) + ")");
+  }
+  return data.result;
+}
+
+async function selectShare(auth, id) {
+  if (id === "1") {
+    var f = await nativeGet(auth, "/bbs/app/feeds", { offset: "0", limit: "20", pull: "1", last_pull: "1" });
+    var links = (f && f.links) || [];
+    for (var i = 0; i < links.length; i++) {
+      var p = links[i];
+      var lid = p && (p.linkid || p.link_id);
+      if (lid && p.h_src) return { src: "link", link_id: String(lid), h_src: p.h_src };
+    }
+    throw new Error("未找到可分享帖子");
+  }
+  var games = findGames(await nativeGet(auth, "/game/all_recommend/v2", { offset: "0", limit: "20" }));
+  if (!games.length) throw new Error("未找到游戏条目");
+  if (id === "19") return { src: "game_detail", app_id: games[0].app_id, h_src: games[0].h_src };
+  for (var g = 0; g < games.length && g < 5; g++) {
+    var c = await nativeGet(auth, "/bbs/app/link/game/comments", { appid: games[g].app_id, api_version: "4", offset: "0", limit: "20" });
+    var cls = (c && c.links) || [];
+    var target = null;
+    for (var j = 0; j < cls.length; j++) {
+      var r = cls[j];
+      if (r && (r.linkid || r.link_id) && r.userid) { target = r; break; }
+    }
+    if (!target) continue;
+    var d = await nativeGet(auth, "/game/comment/share_data/", { appid: games[g].app_id, userid: String(target.userid) });
+    if (d && d.comment_detail && d.comment_detail.linkid) {
+      return { src: "game_comment", link_id: String(d.comment_detail.linkid) };
+    }
+  }
+  throw new Error("未找到游戏评价");
+}
+
+function parseShareTaskStates(d) {
+  var list = (d && d.result && d.result.task_list) || [];
+  var daily = null;
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].title === "每日任务") daily = list[i];
+  var states = {};
+  if (daily && daily.tasks) {
+    for (var j = 0; j < daily.tasks.length; j++) {
+      var t = daily.tasks[j];
+      var id = (t && t.report_extra && t.report_extra.task_id) ? String(t.report_extra.task_id) : "";
+      if (id === "1" || id === "19" || id === "31") states[id] = t.state;
+    }
+  }
+  return states;
+}
+
+async function fetchShareTaskStates(auth) {
+  var now = String(Math.floor(Date.now() / 1000));
+  var path = "/task/list_v2/";
+  var sig = heyboxSign(path, now, auth.device_id + auth.heybox_id, HEYBOX_OS_VERSION, HEYBOX_APP_VERSION, "14");
+  var res = await signedGet(auth, "/task/list_v2", sig);
+  if (!res.data || res.data.status !== "ok") throw new Error("任务列表获取失败");
+  return parseShareTaskStates(res.data);
+}
+
+async function runShareTasks(auth) {
+  var ids = ["1", "19", "31"];
+  var states = await fetchShareTaskStates(auth);
+  var results = [];
+  for (var idx = 0; idx < ids.length; idx++) {
+    var id = ids[idx];
+    var name = SHARE_TASK_NAMES[id];
+    if (states[id] === "finish") { results.push(name + "已完成"); continue; }
+    try {
+      var content = await selectShare(auth, id);
+      var sessionId = uuidv4();
+      var actions = ["show", "tap", "success"];
+      for (var a = 0; a < actions.length; a++) {
+        var time = Math.floor(Date.now() / 1000);
+        await reportEvent(auth, shareEvent(actions[a], content, sessionId, time));
+        if (actions[a] === "tap") await sleep(2000);
+      }
+      var settled = false;
+      var delays = [2000, 3000, 5000, 8000];
+      for (var di = 0; di < delays.length; di++) {
+        await sleep(delays[di]);
+        states = await fetchShareTaskStates(auth);
+        if (states[id] === "finish") { settled = true; break; }
+      }
+      results.push(name + (settled ? "完成" : "未确认"));
+    } catch (e) {
+      console.log("share task " + id + " error: " + (e && e.message ? e.message : String(e)));
+      results.push(name + "失败");
+    }
+  }
+  return results;
+}
+
 function heyboxMain() {
   var raw = null;
   try { raw = $persistentStore.read(HEYBOX_STORE_KEY); } catch (e) { raw = null; }
@@ -380,13 +917,20 @@ function heyboxMain() {
       throw new Error((d.msg || "签到请求失败") + (d.status ? " (" + d.status + ")" : ""));
     }
     var st = d.result && d.result.state;
-    if (st === "ignore") return { message: "今日已签到，无需重复" };
+    if (st === "ignore") return { message: "今日已签到" };
     if (st === "ok") return { message: d.msg || "签到成功" };
     return pollSignState(auth, 0).then(function (r) { return { message: r.message }; });
   }).then(function (r) {
-    notifyAndDone("小黑盒签到", r.message);
+    return runShareTasks(auth).then(function (shareResults) {
+      var extraMsg = shareResults && shareResults.length ? "；" + shareResults.join("、") : "";
+      return { message: r.message + extraMsg };
+    }, function (e) {
+      return { message: r.message + "；分享任务：" + ((e && e.message) ? e.message : "失败") };
+    });
+  }).then(function (r) {
+    notifyAndDone("小黑盒每日任务", r.message);
   }).catch(function (err) {
-    notifyAndDone("小黑盒签到失败", (err && err.message) ? err.message : String(err));
+    notifyAndDone("小黑盒每日任务失败", (err && err.message) ? err.message : String(err));
   });
 }
 
