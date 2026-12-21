@@ -765,14 +765,18 @@ function reportEvent(auth, event) {
   var headers = buildHeaders(auth);
   headers["Content-Type"] = "application/x-www-form-urlencoded";
   var body = "data=" + encodeURIComponent(enc.data) + "&key=" + encodeURIComponent(enc.key) + "&sid=" + encodeURIComponent(enc.sid);
-  return httpPost(url, body, headers).then(function (res) {
-    var d = null;
-    try { d = JSON.parse(res.body); } catch (e) { d = null; }
-    if (!d || d.status !== "ok") {
+  function once(attempt) {
+    return httpPost(url, body, headers).then(function (res) {
+      var d = null;
+      try { d = JSON.parse(res.body); } catch (e) { d = null; }
+      if (d && d.status === "ok") return d;
       throw new Error("上报失败 " + ((d && (d.msg || d.status)) || res.status));
-    }
-    return d;
-  });
+    }, function (e) { throw e || new Error("上报网络错误"); }).catch(function (err) {
+      if (attempt >= 2) throw err;
+      return sleep(1500 + attempt * 1500).then(function () { return once(attempt + 1); });
+    });
+  }
+  return once(0);
 }
 
 function findGames(node, out) {
@@ -801,14 +805,53 @@ async function nativeGet(auth, path, extra) {
   var data = null;
   try { data = JSON.parse(res.body); } catch (e) { data = null; }
   if (!data || data.status !== "ok") {
-    throw new Error("接口失败 " + path + " (" + ((data && data.status) || res.status) + ")");
+    throw new Error("接口失败 " + path + " (" + ((data && (data.msg || data.status)) || res.status) + ")");
   }
   return data.result;
 }
 
+async function nativeGetRetry(auth, path, extra, tries) {
+  var n = tries || 4;
+  var lastErr = null;
+  for (var i = 0; i < n; i++) {
+    try {
+      return await nativeGet(auth, path, extra);
+    } catch (e) {
+      lastErr = e;
+      if (i < n - 1) await sleep(1500 + i * 2000);
+    }
+  }
+  throw lastErr || new Error("接口失败 " + path);
+}
+
+async function loadShareGames(auth) {
+  var limits = ["20", "10", "30"];
+  var lastErr = null;
+  for (var i = 0; i < limits.length; i++) {
+    try {
+      var r = await nativeGetRetry(auth, "/game/all_recommend/v2", { offset: "0", limit: limits[i] }, 3);
+      var games = findGames(r);
+      if (games.length) return games;
+      lastErr = new Error("推荐游戏列表为空");
+    } catch (e) {
+      lastErr = e;
+    }
+    await sleep(1500);
+  }
+  throw lastErr || new Error("未找到游戏条目");
+}
+
 async function selectShare(auth, id) {
   if (id === "1") {
-    var f = await nativeGet(auth, "/bbs/app/feeds", { offset: "0", limit: "20", pull: "1", last_pull: "1" });
+    var f = null;
+    var lastErr = null;
+    for (var a = 0; a < 3; a++) {
+      try {
+        f = await nativeGetRetry(auth, "/bbs/app/feeds", { offset: "0", limit: "20", pull: "1", last_pull: "1" }, 3);
+        break;
+      } catch (e) { lastErr = e; await sleep(1500); }
+    }
+    if (!f) throw lastErr || new Error("拉取帖子流失败");
     var links = (f && f.links) || [];
     for (var i = 0; i < links.length; i++) {
       var p = links[i];
@@ -817,24 +860,78 @@ async function selectShare(auth, id) {
     }
     throw new Error("未找到可分享帖子");
   }
-  var games = findGames(await nativeGet(auth, "/game/all_recommend/v2", { offset: "0", limit: "20" }));
-  if (!games.length) throw new Error("未找到游戏条目");
+  var games = await loadShareGames(auth);
   if (id === "19") return { src: "game_detail", app_id: games[0].app_id, h_src: games[0].h_src };
+  var lastErr2 = null;
   for (var g = 0; g < games.length && g < 5; g++) {
-    var c = await nativeGet(auth, "/bbs/app/link/game/comments", { appid: games[g].app_id, api_version: "4", offset: "0", limit: "20" });
-    var cls = (c && c.links) || [];
-    var target = null;
-    for (var j = 0; j < cls.length; j++) {
-      var r = cls[j];
-      if (r && (r.linkid || r.link_id) && r.userid) { target = r; break; }
-    }
-    if (!target) continue;
-    var d = await nativeGet(auth, "/game/comment/share_data/", { appid: games[g].app_id, userid: String(target.userid) });
-    if (d && d.comment_detail && d.comment_detail.linkid) {
-      return { src: "game_comment", link_id: String(d.comment_detail.linkid) };
-    }
+    try {
+      var c = await nativeGetRetry(auth, "/bbs/app/link/game/comments", { appid: games[g].app_id, api_version: "4", offset: "0", limit: "20" }, 3);
+      var cls = (c && c.links) || [];
+      var target = null;
+      for (var j = 0; j < cls.length; j++) {
+        var r = cls[j];
+        if (r && (r.linkid || r.link_id) && r.userid) { target = r; break; }
+      }
+      if (!target) continue;
+      var d = await nativeGetRetry(auth, "/game/comment/share_data/", { appid: games[g].app_id, userid: String(target.userid) }, 3);
+      if (d && d.comment_detail && d.comment_detail.linkid) {
+        return { src: "game_comment", link_id: String(d.comment_detail.linkid) };
+      }
+    } catch (e) { lastErr2 = e; await sleep(1000); }
   }
-  throw new Error("未找到游戏评价");
+  throw lastErr2 || new Error("未找到游戏评价");
+}
+
+async function shareCandidates(auth, id) {
+  if (id === "1") {
+    var f = null;
+    var lastErr = null;
+    for (var a = 0; a < 3; a++) {
+      try {
+        f = await nativeGetRetry(auth, "/bbs/app/feeds", { offset: "0", limit: "20", pull: "1", last_pull: "1" }, 3);
+        break;
+      } catch (e) { lastErr = e; await sleep(1500); }
+    }
+    if (!f) throw lastErr || new Error("拉取帖子流失败");
+    var links = (f && f.links) || [];
+    var out = [];
+    for (var i = 0; i < links.length && out.length < 4; i++) {
+      var p = links[i];
+      var lid = p && (p.linkid || p.link_id);
+      if (lid && p.h_src) out.push({ src: "link", link_id: String(lid), h_src: p.h_src });
+    }
+    if (!out.length) throw new Error("未找到可分享帖子");
+    return out;
+  }
+  var games = await loadShareGames(auth);
+  if (id === "19") {
+    var out2 = [];
+    for (var g = 0; g < games.length && g < 5; g++) {
+      out2.push({ src: "game_detail", app_id: games[g].app_id, h_src: games[g].h_src });
+    }
+    if (!out2.length) throw new Error("未找到游戏条目");
+    return out2;
+  }
+  var out3 = [];
+  var lastErr2 = null;
+  for (var k = 0; k < games.length && k < 6 && out3.length < 3; k++) {
+    try {
+      var c = await nativeGetRetry(auth, "/bbs/app/link/game/comments", { appid: games[k].app_id, api_version: "4", offset: "0", limit: "20" }, 3);
+      var cls = (c && c.links) || [];
+      var target = null;
+      for (var j = 0; j < cls.length; j++) {
+        var r = cls[j];
+        if (r && (r.linkid || r.link_id) && r.userid) { target = r; break; }
+      }
+      if (!target) continue;
+      var d = await nativeGetRetry(auth, "/game/comment/share_data/", { appid: games[k].app_id, userid: String(target.userid) }, 3);
+      if (d && d.comment_detail && d.comment_detail.linkid) {
+        out3.push({ src: "game_comment", link_id: String(d.comment_detail.linkid) });
+      }
+    } catch (e) { lastErr2 = e; await sleep(1000); }
+  }
+  if (!out3.length) throw lastErr2 || new Error("未找到游戏评价");
+  return out3;
 }
 
 function parseShareTaskStates(d) {
@@ -869,27 +966,40 @@ async function runShareTasks(auth) {
     var id = ids[idx];
     var name = SHARE_TASK_NAMES[id];
     if (states[id] === "finish") { results.push(name + "已完成"); continue; }
+    var cands = [];
     try {
-      var content = await selectShare(auth, id);
-      var sessionId = uuidv4();
-      var actions = ["show", "tap", "success"];
-      for (var a = 0; a < actions.length; a++) {
-        var time = Math.floor(Date.now() / 1000);
-        await reportEvent(auth, shareEvent(actions[a], content, sessionId, time));
-        if (actions[a] === "tap") await sleep(2000);
-      }
-      var settled = false;
-      var delays = [2000, 3000, 5000, 8000];
-      for (var di = 0; di < delays.length; di++) {
-        await sleep(delays[di]);
-        states = await fetchShareTaskStates(auth);
-        if (states[id] === "finish") { settled = true; break; }
-      }
-      results.push(name + (settled ? "完成" : "未确认"));
+      cands = await shareCandidates(auth, id);
     } catch (e) {
-      console.log("share task " + id + " error: " + (e && e.message ? e.message : String(e)));
+      console.log("share task " + id + " candidates error: " + (e && e.message ? e.message : String(e)));
       results.push(name + "失败");
+      continue;
     }
+    var done = false;
+    var lastErr = null;
+    for (var ci = 0; ci < cands.length && !done; ci++) {
+      try {
+        var content = cands[ci];
+        var sessionId = uuidv4();
+        var actions = ["show", "tap", "success"];
+        for (var a = 0; a < actions.length; a++) {
+          var tm = Math.floor(Date.now() / 1000);
+          await reportEvent(auth, shareEvent(actions[a], content, sessionId, tm));
+          if (actions[a] === "tap") await sleep(2000);
+        }
+        var delays = [2000, 3000, 5000, 8000];
+        for (var di = 0; di < delays.length; di++) {
+          await sleep(delays[di]);
+          states = await fetchShareTaskStates(auth);
+          if (states[id] === "finish") { done = true; break; }
+        }
+      } catch (e) {
+        lastErr = e;
+        console.log("share task " + id + " candidate " + ci + " error: " + (e && e.message ? e.message : String(e)));
+        await sleep(1500);
+      }
+    }
+    results.push(name + (done ? "完成" : "失败"));
+    if (!done && lastErr) console.log("share task " + id + " last error: " + (lastErr && lastErr.message ? lastErr.message : String(lastErr)));
   }
   return results;
 }
