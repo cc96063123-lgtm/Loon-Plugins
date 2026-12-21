@@ -351,7 +351,10 @@ function pollSignState(auth, attempt) {
       return pollSignState(auth, attempt + 1);
     }
     var st = d.result && d.result.state;
-    if (st === "ok") return { done: true, message: d.msg || "签到成功" };
+    if (st === "ok") {
+      var pd = (d.result && d.result.popup && d.result.popup.data) || {};
+      return { done: true, message: d.msg || "签到成功", coin: Number(pd.sign_in_coin || 0), exp: Number(pd.sign_in_exp || 0) };
+    }
     if (st === "ignore") return { done: true, message: "今日已签到" };
     return pollSignState(auth, attempt + 1);
   });
@@ -958,6 +961,22 @@ async function fetchShareTaskStates(auth) {
   return parseShareTaskStates(res.data);
 }
 
+async function fetchTaskSnapshot(auth) {
+  var now = String(Math.floor(Date.now() / 1000));
+  var path = "/task/list_v2/";
+  var sig = heyboxSign(path, now, auth.device_id + auth.heybox_id, HEYBOX_OS_VERSION, HEYBOX_APP_VERSION, "14");
+  var res = await signedGet(auth, "/task/list_v2", sig);
+  if (!res.data || res.data.status !== "ok") return null;
+  var u = (res.data.result && res.data.result.user) || {};
+  var li = u.level_info || {};
+  return {
+    states: parseShareTaskStates(res.data),
+    coin: Number(li.coin),
+    exp: Number(li.exp),
+    battery: Number(u.battery)
+  };
+}
+
 async function runShareTasks(auth, onlyIds) {
   var ids = (onlyIds && onlyIds.length) ? onlyIds : ["1", "19", "31"];
   var states = await fetchShareTaskStates(auth);
@@ -1093,8 +1112,18 @@ function doSign(auth) {
       }
       var st = d.result && d.result.state;
       if (st === "ignore") return { message: "今日已签到" };
-      if (st === "ok") return { message: d.msg || "签到成功" };
-      return pollSignState(auth, 0).then(function (r) { return { message: r.message }; });
+      if (st === "ok") {
+        var pd0 = (d.result && d.result.popup && d.result.popup.data) || {};
+        var m0 = d.msg || "签到成功";
+        var e0 = Number(pd0.sign_in_exp || 0);
+        if (e0 > 0 && m0.indexOf("经验") < 0) m0 += "、" + e0 + "经验";
+        return { message: m0, coin: Number(pd0.sign_in_coin || 0), exp: e0 };
+      }
+      return pollSignState(auth, 0).then(function (r) {
+        var m = r.message || "签到成功";
+        if (r.exp > 0 && m.indexOf("经验") < 0) m += "、" + r.exp + "经验";
+        return { message: m, coin: r.coin || 0, exp: r.exp || 0 };
+      });
     });
   }
   return attempt(0);
@@ -1136,8 +1165,11 @@ function heyboxMain() {
     return;
   }
 
-  // 默认 all：签到 + 三个分享任务，一次性汇总通知
-  doSign(auth).then(function (r) {
+  // 默认 all：签到 + 三个分享任务（间隔 10 秒），一次性汇总通知
+  var startSnap = null;
+  fetchTaskSnapshot(auth).then(function (s0) { startSnap = s0; }, function () { startSnap = null; }).then(function () {
+    return doSign(auth);
+  }).then(function (r) {
     return sleep(10000).then(function () {
       return runShareTasks(auth).then(function (shareResults) {
         var extraMsg = shareResults && shareResults.length ? "；" + shareResults.join("、") : "";
@@ -1146,6 +1178,18 @@ function heyboxMain() {
         return { message: r.message + "；分享任务：" + ((e && e.message) ? e.message : "失败") };
       });
     });
+  }).then(function (r) {
+    return fetchTaskSnapshot(auth).then(function (s1) {
+      if (startSnap && s1 && isFinite(startSnap.coin) && isFinite(s1.coin)) {
+        var dc = Math.round(s1.coin - startSnap.coin);
+        var de = Math.round(s1.exp - startSnap.exp);
+        var parts = [];
+        if (de > 0) parts.push("+" + de + "经验");
+        if (dc > 0) parts.push("+" + dc + "H币");
+        if (parts.length) r.message += "；本次共获得" + parts.join("、");
+      }
+      return r;
+    }, function () { return r; });
   }).then(function (r) {
     notifyAndDone("小黑盒每日任务", r.message);
   }).catch(function (err) {
