@@ -1,0 +1,17 @@
+{
+  "name": "Loon Status",
+  "icon": "network",
+  "color": "#0A84FF",
+  "version": "1.0.0",
+  "runInApp": true,
+  "intentInputTypes": [],
+  "description": "Loon 运行状态小组件：分流模式、当前节点、内存、策略组、拦截规则等（通过 Loon MCP 读取）",
+  "localizedNames": {
+    "zh": "Loon 状态",
+    "en": "Loon Status"
+  },
+  "localizedDescriptions": {
+    "zh": "Loon 运行状态小组件：分流模式、当前节点、内存、策略组、拦截规则等（通过 Loon MCP 读取）",
+    "en": "Loon status widget: mode, current node, memory, policies, blocked rules (via Loon MCP)"
+  }
+}
