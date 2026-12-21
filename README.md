@@ -10,6 +10,7 @@ Loon 插件与分流规则合集。
   - [油价查询（youjia.lpx）](插件/youjia.lpx)
   - [youjia.js](插件/youjia.js) · 插件图标 [youjiacx.png](插件/img/youjiacx.png)
   - [今日天气（tianqi.lpx）](插件/tianqi.lpx) · [tianqi.js](插件/tianqi.js)
+  - [Loon 状态（loon-status.lpx）](插件/loon-status.lpx) · [loon_status.js](插件/loon_status.js)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
   - [追剧分流.list](规则/追剧分流.list)
@@ -28,6 +29,20 @@ Loon 插件与分流规则合集。
 ```
 
 ## 插件
+
+### Loon 状态
+
+给 Scripting 的「Loon 状态」桌面小组件提供数据（运行模式、出口节点、策略组数、WiFi），**不需要开启 MCP**。
+
+插件地址（Loon → 插件 → 添加）：
+
+```
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/loon-status.lpx
+```
+
+- 小组件请求 `http://1.1.1.1/loon-status/data` 时，由本插件拦截请求、直接返回 JSON（数据来自 Loon 脚本 API `$config.getConfig()`）。
+- 不需要 MITM，也不访问外网。
+- 开启 MCP 时，小组件还会额外显示流量、内存、请求数、已拦截；关闭 MCP 时只显示插件能提供的字段（模式 / 出口节点 / 策略组 / WiFi）。
 
 ### 今日天气
 
