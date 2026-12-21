@@ -11,7 +11,7 @@
 
 [Script]
 request if ${url} ~= /^https:\/\/api\.xiaoheihe\.cn\//i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/heybox_cookie.js") with tag="小黑盒登录态捕获", timeout=10, requires_body=false
-cron "0 5 0 ? * *" then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/heybox_sign.js") with tag="小黑盒每日任务", timeout=180
+cron "0 5 0 ? * *" then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/heybox_sign.js") with tag="小黑盒每日任务", timeout=240
 
 [MitM]
 hostname = api.xiaoheihe.cn

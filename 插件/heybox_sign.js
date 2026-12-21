@@ -1000,6 +1000,7 @@ async function runShareTasks(auth, onlyIds) {
     }
     results.push(name + (done ? "完成" : "失败"));
     if (!done && lastErr) console.log("share task " + id + " last error: " + (lastErr && lastErr.message ? lastErr.message : String(lastErr)));
+    if (idx < ids.length - 1) await sleep(10000);
   }
   return results;
 }
@@ -1137,11 +1138,13 @@ function heyboxMain() {
 
   // 默认 all：签到 + 三个分享任务，一次性汇总通知
   doSign(auth).then(function (r) {
-    return runShareTasks(auth).then(function (shareResults) {
-      var extraMsg = shareResults && shareResults.length ? "；" + shareResults.join("、") : "";
-      return { message: r.message + extraMsg };
-    }, function (e) {
-      return { message: r.message + "；分享任务：" + ((e && e.message) ? e.message : "失败") };
+    return sleep(10000).then(function () {
+      return runShareTasks(auth).then(function (shareResults) {
+        var extraMsg = shareResults && shareResults.length ? "；" + shareResults.join("、") : "";
+        return { message: r.message + extraMsg };
+      }, function (e) {
+        return { message: r.message + "；分享任务：" + ((e && e.message) ? e.message : "失败") };
+      });
     });
   }).then(function (r) {
     notifyAndDone("小黑盒每日任务", r.message);
