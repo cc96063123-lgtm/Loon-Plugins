@@ -10,7 +10,7 @@
 
 [Argument]
 city = input,"101101012",type=string,tag=城市代码,desc=9 位城市代码（北京 101010100、太原 101100101、静乐 101101012、上海 101020100），完整列表见脚本注释
-cron_time = input,"17 7-19/4 * * *",type=string,tag=定时,desc=五段 Cron：分 时 日 月 周。默认每天 7/11/15/19 点各查一次
+cron_time = input,"0 7-19/4 * * *",type=string,tag=定时,desc=五段 Cron：分 时 日 月 周。默认每天 7/11/15/19 点各查一次
 notify_switch = switch,true,tag=推送通知,desc=关闭后不弹通知（只写日志）
 
 [Script]
