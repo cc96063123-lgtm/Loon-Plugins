@@ -12,6 +12,7 @@
 DOMAIN-SUFFIX, cm.ad.gifshow.com, REJECT
 DOMAIN-SUFFIX, cm.kwad.com, REJECT
 DOMAIN-SUFFIX, cm.downloader.commercial.kuaishou.com, REJECT
+DOMAIN-KEYWORD, ad.a.yximgs.com, REJECT
 DOMAIN, gdfp.gifshow.com, REJECT
 DOMAIN, open.e.kuaishou.com, REJECT
 DOMAIN, open.e.kuaishou.cn, REJECT
