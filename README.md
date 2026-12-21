@@ -12,6 +12,7 @@ Loon 插件与分流规则合集。
   - [今日天气（tianqi.lpx）](插件/tianqi.lpx) · [tianqi.js](插件/tianqi.js)
   - [Loon 状态（loon-status.lpx）](插件/loon-status.lpx) · [loon_status.js](插件/loon_status.js)
   - [快手去广告（kuaishou.lpx）](插件/kuaishou.lpx) · [kuaishou_ads.js](插件/kuaishou_ads.js)
+  - [快手去广告(轻量)（kuaishou-lite.lpx）](插件/kuaishou-lite.lpx)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
   - [追剧分流.list](规则/追剧分流.list)

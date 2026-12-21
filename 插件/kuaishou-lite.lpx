@@ -1,0 +1,21 @@
+#!name=快手去广告(轻量)
+#!desc=只做域名级拦截（快手广告/推广域名），不做 MITM、不改接口，不影响评论和作品；完整去广告版因快手反抓包检测暂不可用
+#!author=qiqi[https://github.com/cc96063123-lgtm]
+#!tag=去广告, 快手
+#!system=iOS
+#!loon_version=3.5.5(1029)
+#!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
+#!icon=https://cdn.jsdelivr.net/gh/luestr/IconResource@main/App_icon/120px/KuaiShou.png
+#!date=2026-12-21 21:30:00
+
+[Rule]
+DOMAIN-SUFFIX, cm.ad.gifshow.com, REJECT
+DOMAIN-SUFFIX, cm.kwad.com, REJECT
+DOMAIN-SUFFIX, cm.downloader.commercial.kuaishou.com, REJECT
+DOMAIN, gdfp.gifshow.com, REJECT
+DOMAIN, open.e.kuaishou.com, REJECT
+DOMAIN, open.e.kuaishou.cn, REJECT
+DOMAIN, adtrack.e.kuaishou.com, REJECT
+DOMAIN-SUFFIX, partner.gifshow.com, REJECT
+DOMAIN-SUFFIX, adukwai.com, REJECT
+DOMAIN-SUFFIX, adkwai.com, REJECT
