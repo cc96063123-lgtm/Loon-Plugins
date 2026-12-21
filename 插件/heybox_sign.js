@@ -958,8 +958,8 @@ async function fetchShareTaskStates(auth) {
   return parseShareTaskStates(res.data);
 }
 
-async function runShareTasks(auth) {
-  var ids = ["1", "19", "31"];
+async function runShareTasks(auth, onlyIds) {
+  var ids = (onlyIds && onlyIds.length) ? onlyIds : ["1", "19", "31"];
   var states = await fetchShareTaskStates(auth);
   var results = [];
   for (var idx = 0; idx < ids.length; idx++) {
@@ -1004,33 +1004,139 @@ async function runShareTasks(auth) {
   return results;
 }
 
+var DAILY_SUMMARY_KEY = "heybox_daily_summary_v1";
+var HB_IS_FINAL = false;
+
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function cstDateKey() {
+  var d = new Date(Date.now() + 8 * 3600 * 1000);
+  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+}
+function loadDailySummary() {
+  try {
+    var raw = $persistentStore.read(DAILY_SUMMARY_KEY);
+    var o = raw ? JSON.parse(raw) : null;
+    if (!o || o.date !== cstDateKey() || !o.items) return { date: cstDateKey(), items: {} };
+    return o;
+  } catch (e) {
+    return { date: cstDateKey(), items: {} };
+  }
+}
+function saveDailySummary(o) {
+  try { $persistentStore.write(JSON.stringify(o), DAILY_SUMMARY_KEY); } catch (e) {}
+}
+function clearDailySummary() {
+  try { $persistentStore.write("", DAILY_SUMMARY_KEY); } catch (e) {}
+}
+function recordDailyItem(key, value) {
+  var o = loadDailySummary();
+  o.items[key] = value;
+  saveDailySummary(o);
+}
+function buildDailySummary() {
+  var o = loadDailySummary();
+  var order = [["sign", "签到"], ["post", "分享帖子"], ["game", "分享游戏"], ["review", "分享评价"]];
+  var parts = [];
+  for (var i = 0; i < order.length; i++) {
+    var v = o.items[order[i][0]];
+    parts.push(v ? String(v) : order[i][1] + "：未运行");
+  }
+  return parts.join("；");
+}
+function parseHeyboxArgs() {
+  var out = {};
+  try {
+    if (typeof $argument !== "undefined" && $argument) {
+      if (typeof $argument === "object") {
+        for (var k in $argument) out[k] = $argument[k];
+      } else {
+        var s = String($argument).trim();
+        s.split(/[&,]/).forEach(function (kv) {
+          var i = kv.indexOf("=");
+          if (i < 0) return;
+          var key = kv.slice(0, i).trim();
+          var val = kv.slice(i + 1).trim();
+          try { val = decodeURIComponent(val); } catch (e) {}
+          if (key) out[key] = val;
+        });
+      }
+    }
+  } catch (e) {}
+  return out;
+}
+function sendDailySummary() {
+  var summary = buildDailySummary();
+  clearDailySummary();
+  notifyAndDone("小黑盒每日任务", summary);
+}
+function finishDailyItem(key, text) {
+  recordDailyItem(key, text);
+  console.log("[小黑盒] " + key + " -> " + text);
+  if (HB_IS_FINAL) sendDailySummary();
+  else $done({});
+}
+
+function doSign(auth) {
+  function attempt(n) {
+    return signOnce(auth).then(function (res) {
+      var d = res.data || {};
+      if (d.status === "relogin" || d.status === "lack_token") {
+        throw new Error("登录态已失效，请重新打开小黑盒 App 登录");
+      }
+      if (d.status !== "ok") {
+        var em = (d.msg || "签到请求失败") + (d.status ? " (" + d.status + ")" : "");
+        if (n < 2 && /rnd|failed|mismatch/i.test(String(d.status) + " " + String(d.msg || ""))) {
+          return sleep(1500).then(function () { return attempt(n + 1); });
+        }
+        throw new Error(em);
+      }
+      var st = d.result && d.result.state;
+      if (st === "ignore") return { message: "今日已签到" };
+      if (st === "ok") return { message: d.msg || "签到成功" };
+      return pollSignState(auth, 0).then(function (r) { return { message: r.message }; });
+    });
+  }
+  return attempt(0);
+}
+
 function heyboxMain() {
+  var args = parseHeyboxArgs();
+  var mode = String(args.mode || "all").toLowerCase();
+  HB_IS_FINAL = args.final === true || /^(1|true|yes)$/i.test(String(args.final || ""));
+  console.log("[小黑盒] mode=" + mode + " final=" + HB_IS_FINAL);
+
+  if (mode === "summary") { sendDailySummary(); return; }
+
   var raw = null;
   try { raw = $persistentStore.read(HEYBOX_STORE_KEY); } catch (e) { raw = null; }
-  if (!raw) {
-    notifyAndDone("小黑盒签到", "未找到登录态：请打开一次小黑盒 App，让插件自动保存登录信息");
-    return;
-  }
   var auth = null;
-  try { auth = JSON.parse(raw); } catch (e) { auth = null; }
-  if (!auth || !auth.pkey || !auth.tokenid || !auth.heybox_id || !auth.device_id) {
-    notifyAndDone("小黑盒签到", "登录态不完整：请打开一次小黑盒 App（进入首页即可）重新捕获");
+  try { auth = raw ? JSON.parse(raw) : null; } catch (e) { auth = null; }
+  var authOk = !!(auth && auth.pkey && auth.tokenid && auth.heybox_id && auth.device_id);
+  var itemKey = mode === "sign" ? "sign" : mode === "post" ? "post" : mode === "game" ? "game" : mode === "review" ? "review" : "";
+  if (!authOk) {
+    var msg = !raw ? "未找到登录态：请打开一次小黑盒 App" : "登录态不完整：请打开一次小黑盒 App 重新捕获";
+    if (itemKey) finishDailyItem(itemKey, "失败（" + msg + "）");
+    else notifyAndDone("小黑盒签到", msg);
     return;
   }
 
-  signOnce(auth).then(function (res) {
-    var d = res.data || {};
-    if (d.status === "relogin" || d.status === "lack_token") {
-      throw new Error("登录态已失效，请重新打开小黑盒 App 登录");
-    }
-    if (d.status !== "ok") {
-      throw new Error((d.msg || "签到请求失败") + (d.status ? " (" + d.status + ")" : ""));
-    }
-    var st = d.result && d.result.state;
-    if (st === "ignore") return { message: "今日已签到" };
-    if (st === "ok") return { message: d.msg || "签到成功" };
-    return pollSignState(auth, 0).then(function (r) { return { message: r.message }; });
-  }).then(function (r) {
+  if (mode === "sign") {
+    doSign(auth).then(function (r) { finishDailyItem("sign", r.message); },
+      function (e) { finishDailyItem("sign", "签到失败：" + (e && e.message ? e.message : String(e))); });
+    return;
+  }
+  var idByMode = { post: "1", game: "19", review: "31" };
+  if (idByMode[mode]) {
+    runShareTasks(auth, [idByMode[mode]]).then(function (res) {
+      finishDailyItem(mode, res && res[0] ? res[0] : "失败");
+    }, function (e) {
+      finishDailyItem(mode, "失败：" + (e && e.message ? e.message : String(e)));
+    });
+    return;
+  }
+
+  // 默认 all：签到 + 三个分享任务，一次性汇总通知
+  doSign(auth).then(function (r) {
     return runShareTasks(auth).then(function (shareResults) {
       var extraMsg = shareResults && shareResults.length ? "；" + shareResults.join("、") : "";
       return { message: r.message + extraMsg };
