@@ -1,10 +1,11 @@
 #!name=MyBlockAds
-#!desc=通用广告域名拦截（按 Moli-X / RuCu6 MyBlockAds 列表重建）：去掉了会误伤小程序的 DOMAIN-SUFFIX,wxs.qq.com 整域拦截，只保留朋友圈广告子域 wxsnsdy / wxsnsdythumb
+#!desc=通用广告域名拦截（Moli-X / RuCu6 MyBlockAds 列表完整版，含 wxs.qq.com 整域拦截，恢复初始去广告状态）
 #!author=qiqi[https://github.com/cc96063123-lgtm]
 #!tag=去广告
 #!loon_version=3.5.5(1029)
 #!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
-#!date=2026-12-22 21:00:00
+#!date=2026-12-22 21:10:00
+
 [Rule]
 DOMAIN, dns.alidns.com, REJECT
 DOMAIN, ems.youku.com, REJECT
@@ -146,6 +147,7 @@ DOMAIN, huodong.weibo.cn, REJECT
 DOMAIN-SUFFIX, biz.weibo.com, REJECT
 DOMAIN, badjs.weixinbridge.com, REJECT
 DOMAIN, dns.weixin.qq.com.cn, REJECT
+DOMAIN-SUFFIX, wxs.qq.com, REJECT
 DOMAIN, sdkconfig.ad.xiaomi.com, REJECT
 DOMAIN, tong.8888888888.bid, REJECT
 DOMAIN-KEYWORD, 4240585f1fb7266, REJECT
@@ -179,5 +181,3 @@ DOMAIN, sugar.zhihu.com, REJECT
 DOMAIN, zxid-m.mobileservice.cn, REJECT
 IP-CIDR, 103.41.167.237/32, REJECT
 IP-CIDR, 118.89.204.198/32, REJECT
-DOMAIN, wxsnsdy.wxs.qq.com, REJECT
-DOMAIN-SUFFIX, wxsnsdythumb.wxs.qq.com, REJECT
