@@ -38,6 +38,11 @@
 # 注意：原插件的 DOMAIN-SUFFIX,wxs.qq.com,REJECT 已删除——
 # 该域同时承载微信小程序资源与下载（wxa/wximg/wxsmw.wxs.qq.com），整域拦截会导致小程序图片裂开、下载卡住
 
+# 放行微信小程序资源/下载子域（MyBlockAds 等插件会把整个 wxs.qq.com REJECT，导致小程序裂图、下载卡住）
+DOMAIN,wxa.wxs.qq.com,DIRECT
+DOMAIN,wximg.wxs.qq.com,DIRECT
+DOMAIN,wxsmw.wxs.qq.com,DIRECT
+
 # 强制 mp.weixin.qq.com 走 TCP，否则 QUIC 会绕过 MITM 让下面的复写静默失效（本仓库补充行）
 AND,((DOMAIN,mp.weixin.qq.com),(PROTOCOL,QUIC)),REJECT
 
