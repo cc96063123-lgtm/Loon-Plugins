@@ -5,7 +5,6 @@
 #!loon_version=3.5.5(1029)
 #!homepage=https://github.com/cc96063123-lgtm/Loon-Plugins
 #!date=2026-12-22 21:00:00
-
 [Rule]
 DOMAIN, dns.alidns.com, REJECT
 DOMAIN, ems.youku.com, REJECT
@@ -95,7 +94,6 @@ DOMAIN-KEYWORD, httpdns-, REJECT
 DOMAIN-KEYWORD, adv.ccb.com, REJECT
 DOMAIN, dns.jd.com, REJECT
 IP-CIDR, 101.124.19.122/32, REJECT
-IP6-CIDR, 2402:db40:5100:1011::5/128, REJECT
 DOMAIN, api.liquidlink.cn, REJECT
 DOMAIN, ads.service.kugou.com, REJECT
 DOMAIN, adserviceretry.kugou.com, REJECT
@@ -149,12 +147,8 @@ DOMAIN-SUFFIX, biz.weibo.com, REJECT
 DOMAIN, badjs.weixinbridge.com, REJECT
 DOMAIN, dns.weixin.qq.com.cn, REJECT
 DOMAIN, sdkconfig.ad.xiaomi.com, REJECT
-;DOMAIN, hub5btmain.v6.shub.sandai.net, REJECT
-;DOMAIN, hub5emu.v6.shub.sandai.net, REJECT
-;DOMAIN, hub5idx.v6.shub.sandai.net, REJECT
 DOMAIN, tong.8888888888.bid, REJECT
 DOMAIN-KEYWORD, 4240585f1fb7266, REJECT
-;DOMAIN, acs.youku.com, REJECT
 DOMAIN, acs4baichuan.m.taobao.com, REJECT
 DOMAIN, adsmind.ugdtimg.com, REJECT
 DOMAIN, amdc.m.youku.com, REJECT
@@ -185,6 +179,5 @@ DOMAIN, sugar.zhihu.com, REJECT
 DOMAIN, zxid-m.mobileservice.cn, REJECT
 IP-CIDR, 103.41.167.237/32, REJECT
 IP-CIDR, 118.89.204.198/32, REJECT
-IP6-CIDR, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, REJECT
 DOMAIN, wxsnsdy.wxs.qq.com, REJECT
 DOMAIN-SUFFIX, wxsnsdythumb.wxs.qq.com, REJECT
