@@ -1,5 +1,5 @@
-#!name=MyBlockAds
-#!desc=通用广告域名拦截（Moli-X / RuCu6 MyBlockAds 列表完整版，含 wxs.qq.com 整域拦截，恢复初始去广告状态）
+#!name=通用广告域名拦截
+#!desc=通用广告域名拦截（MyBlockAds 列表完整版）：按域名拦截常见广告/统计/HTTPDNS 域，含微信 wxs.qq.com 整域拦截；另补充微信广告统计域与 IPv6 广告节点
 #!author=qiqi[https://github.com/cc96063123-lgtm]
 #!tag=去广告
 #!loon_version=3.5.5(1029)
@@ -7,6 +7,9 @@
 #!date=2026-12-22 21:10:00
 
 [Rule]
+DOMAIN, apd-pcdnwxstat.teg.tencent-cloud.net, REJECT
+IP-CIDR6, 2402:db40:5100:1011::5/128, REJECT
+IP-CIDR6, 2402:4e00:1200:ed00:0:9089:6dac:96b6/128, REJECT
 DOMAIN, dns.alidns.com, REJECT
 DOMAIN, ems.youku.com, REJECT
 DOMAIN, hudong.alicdn.com, REJECT
