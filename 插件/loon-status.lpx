@@ -1,8 +1,0 @@
-#!name=Loon 状态
-#!desc=给 Scripting「Loon 状态」小组件提供数据（运行模式、出口节点、策略组数、WiFi），不需要开启 MCP
-#!author=qiqi[https://github.com/cc96063123-lgtm]
-#!tag=小组件, 状态
-#!loon_version=3.5.5(1029)
-
-[Script]
-request if ${url} ~= /^http:\/\/(1\.1\.1\.1|8\.8\.8\.8)\/loon-status\/data(\?|$)/i then script("https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/loon_status.js") with tag="Loon 状态数据", timeout=10

@@ -10,8 +10,6 @@ Loon 插件与分流规则合集。
   - [油价查询（youjia.lpx）](插件/youjia.lpx)
   - [youjia.js](插件/youjia.js) · 插件图标 [youjiacx.png](插件/img/youjiacx.png)
   - [今日天气（tianqi.lpx）](插件/tianqi.lpx) · [tianqi.js](插件/tianqi.js)
-  - [Loon 状态（loon-status.lpx）](插件/loon-status.lpx) · [loon_status.js](插件/loon_status.js)
-  - [快手去广告（kuaishou.lpx）](插件/kuaishou.lpx) · [kuaishou_ads.js](插件/kuaishou_ads.js)
   - [快手去广告(轻量)（kuaishou-lite.lpx）](插件/kuaishou-lite.lpx)
 - 📋 **规则**
   - [直连规则.list](规则/直连规则.list)
@@ -32,31 +30,17 @@ Loon 插件与分流规则合集。
 
 ## 插件
 
-### 快手去广告
+### 快手去广告(轻量)
 
 插件地址（Loon → 插件 → 添加）：
 
 ```
-https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou.lpx
+https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/kuaishou-lite.lpx
 ```
 
-- 移植自 son.zhiaon.top 的「快手去广告」（原作者 Servant9527，Surge 模块 2026-12-17 版）。
-- 4 个广告接口直接回 `{}`；6 个接口改写响应：去掉开屏配置、精简侧栏入口、直播 banner、信息流广告、个人页推荐、私信推荐会话。
+- 只做域名级拦截（快手广告/推广域名），不做 MITM、不改接口，不影响评论和作品。
+- 完整去广告版（kuaishou.lpx + kuaishou_ads.js）因快手反抓包检测暂不可用，已从仓库移除。
 - 配合「广告平台拦截器」（BlockAdvertisers，拦截第三方广告联盟域名）效果更好。
-
-### Loon 状态
-
-给 Scripting 的「Loon 状态」桌面小组件提供数据（运行模式、出口节点、策略组数、WiFi），**不需要开启 MCP**。
-
-插件地址（Loon → 插件 → 添加）：
-
-```
-https://raw.githubusercontent.com/cc96063123-lgtm/Loon-Plugins/main/%E6%8F%92%E4%BB%B6/loon-status.lpx
-```
-
-- 小组件请求 `http://1.1.1.1/loon-status/data` 时，由本插件拦截请求、直接返回 JSON（数据来自 Loon 脚本 API `$config.getConfig()`）。
-- 不需要 MITM，也不访问外网。
-- 开启 MCP 时，小组件还会额外显示流量、内存、请求数、已拦截；关闭 MCP 时只显示插件能提供的字段（模式 / 出口节点 / 策略组 / WiFi）。
 
 ### 今日天气
 
