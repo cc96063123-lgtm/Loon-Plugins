@@ -937,18 +937,57 @@ async function shareCandidates(auth, id) {
   return out3;
 }
 
-function parseShareTaskStates(d) {
+// 任务奖励清单里的图标 → 类型（经验 / H币 / 电池）
+var AWARD_ICONS = {
+  "b9aca51c41694ca32f36f4a16d980c40": "exp",
+  "c10d89ae4e547bee22c53412eb7b9946": "coin",
+  "e63b192a7acf06a5c6286a830593ee07": "battery"
+};
+
+function parseTaskAwards(awardDesc) {
+  var o = { exp: 0, coin: 0, battery: 0 };
+  if (!awardDesc || !awardDesc.length) return o;
+  for (var i = 0; i < awardDesc.length; i++) {
+    var a = awardDesc[i] || {};
+    var m = /(\d+)/.exec(String(a.desc || ""));
+    if (!m) continue;
+    var icon = String(a.icon || "");
+    var kind = null;
+    for (var digest in AWARD_ICONS) {
+      if (icon.indexOf(digest) >= 0) { kind = AWARD_ICONS[digest]; break; }
+    }
+    if (kind) o[kind] += Number(m[1]);
+  }
+  return o;
+}
+
+// 每日任务：签到（type=sign）+ 三个分享任务（task_id 1/19/31）的状态与奖励
+function parseDailyTaskInfo(d) {
   var list = (d && d.result && d.result.task_list) || [];
   var daily = null;
   for (var i = 0; i < list.length; i++) if (list[i] && list[i].title === "每日任务") daily = list[i];
   var states = {};
+  var awards = {};
   if (daily && daily.tasks) {
     for (var j = 0; j < daily.tasks.length; j++) {
-      var t = daily.tasks[j];
-      var id = (t && t.report_extra && t.report_extra.task_id) ? String(t.report_extra.task_id) : "";
-      if (id === "1" || id === "19" || id === "31") states[id] = t.state;
+      var t = daily.tasks[j] || {};
+      var id = (t.report_extra && t.report_extra.task_id) ? String(t.report_extra.task_id) : "";
+      var key = id;
+      if (!key && (t.type === "sign" || t.title === "签到")) key = "sign";
+      if (key === "sign" || key === "1" || key === "19" || key === "31") {
+        states[key] = t.state;
+        awards[key] = parseTaskAwards(t.award_desc_v2);
+      }
     }
   }
+  return { states: states, awards: awards };
+}
+
+function parseShareTaskStates(d) {
+  var info = parseDailyTaskInfo(d);
+  var states = {};
+  var ids = ["1", "19", "31"];
+  for (var i = 0; i < ids.length; i++) if (info.states[ids[i]]) states[ids[i]] = info.states[ids[i]];
   return states;
 }
 
@@ -978,8 +1017,10 @@ async function fetchTaskSnapshot(auth) {
       if (res.data && res.data.status === "ok") {
         var u = (res.data.result && res.data.result.user) || {};
         var li = u.level_info || {};
+        var info = parseDailyTaskInfo(res.data);
         return {
-          states: parseShareTaskStates(res.data),
+          states: info.states,
+          awards: info.awards,
           coin: Number(li.coin),
           exp: Number(li.exp),
           battery: Number(u.battery)
@@ -1181,8 +1222,25 @@ function heyboxMain() {
 
   // 默认 all：签到 + 三个分享任务（间隔 10 秒），一条紧凑两行通知
   var startSnap = null;
+  // 本次新完成的任务奖励（按任务奖励清单加总，含连续签到翻倍后的数值）
+  function sumNewAwards(s0, s1) {
+    if (!s0 || !s1 || !s0.states || !s1.states || !s1.awards) return null;
+    var keys = ["sign", "1", "19", "31"];
+    var out = { exp: 0, coin: 0, battery: 0 };
+    var any = false;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (s0.states[k] !== "finish" && s1.states[k] === "finish") {
+        var a = s1.awards[k];
+        if (a) { out.exp += a.exp; out.coin += a.coin; out.battery += a.battery; any = true; }
+      }
+    }
+    return any ? out : null;
+  }
+
   function compactNotify(shareResults, s0, s1) {
-    var marks = ["签到✓"];
+    var signDone = !!(s1 && s1.states && s1.states.sign === "finish");
+    var marks = ["签到" + (signDone ? "✓" : "✗")];
     var names = ["帖子", "游戏", "评价"];
     var sr = shareResults || [];
     for (var i = 0; i < 3; i++) {
@@ -1190,11 +1248,15 @@ function heyboxMain() {
       marks.push(names[i] + (v.indexOf("完成") >= 0 ? "✓" : "✗"));
     }
     var line2 = "共计 未统计";
-    if (s0 && s1 && isFinite(s0.coin) && isFinite(s1.coin) && isFinite(s0.exp) && isFinite(s1.exp)) {
+    var aw = sumNewAwards(s0, s1);
+    if (aw) {
+      line2 = "共计 +" + aw.exp + "经验 +" + aw.coin + "H币 +" + aw.battery + "电池";
+    } else if (s0 && s1 && isFinite(s0.coin) && isFinite(s1.coin) && isFinite(s0.exp) && isFinite(s1.exp)) {
       var de = Math.max(0, Math.round(s1.exp - s0.exp));
       var dc = Math.max(0, Math.round(s1.coin - s0.coin));
       var db = Math.max(0, Math.round((Number(s1.battery) || 0) - (Number(s0.battery) || 0)));
-      line2 = "共计 +" + de + "经验 +" + dc + "H币 +" + db + "电池";
+      if (de || dc || db) line2 = "共计 +" + de + "经验 +" + dc + "H币 +" + db + "电池";
+      else line2 = "本次无新增（任务今日已完成过）";
     }
     return marks.join(" ") + "\n" + line2;
   }
