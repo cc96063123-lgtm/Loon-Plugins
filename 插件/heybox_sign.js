@@ -357,6 +357,10 @@ function pollSignState(auth, attempt) {
     }
     if (st === "ignore") return { done: true, message: "今日已签到" };
     return pollSignState(auth, attempt + 1);
+  }, function (err) {
+    // 网络层失败（如 Request timeout）：不直接失败，继续下一轮轮询
+    console.log("[小黑盒] get_sign_state 网络错误，继续轮询: " + (err && err.message ? err.message : String(err)));
+    return pollSignState(auth, attempt + 1);
   });
 }
 
@@ -1179,6 +1183,13 @@ function doSign(auth) {
         if (r.exp > 0 && m.indexOf("经验") < 0) m += "、" + r.exp + "经验";
         return { message: m, coin: r.coin || 0, exp: r.exp || 0 };
       });
+    }, function (err) {
+      // 网络层失败（Request timeout 等）：重试
+      if (n < 2) {
+        console.log("[小黑盒] sign 请求网络错误，重试: " + (err && err.message ? err.message : String(err)));
+        return sleep(1500).then(function () { return attempt(n + 1); });
+      }
+      throw err;
     });
   }
   return attempt(0);
@@ -1260,8 +1271,13 @@ function heyboxMain() {
     }
     return marks.join(" ") + "\n" + line2;
   }
+  var signError = null;
   fetchTaskSnapshot(auth).then(function (s0) { startSnap = s0; }, function () { startSnap = null; }).then(function () {
-    return doSign(auth);
+    return doSign(auth).then(function (r) { return r; }, function (e) {
+      signError = (e && e.message) ? e.message : String(e);
+      console.log("[小黑盒] 签到失败，继续分享任务: " + signError);
+      return { message: "签到失败：" + signError };
+    });
   }).then(function (r) {
     return sleep(10000).then(function () {
       return runShareTasks(auth).then(function (shareResults) {
@@ -1277,7 +1293,9 @@ function heyboxMain() {
       return { text: compactNotify(r.shareResults, startSnap, null) };
     });
   }).then(function (r) {
-    notifyAndDone("小黑盒每日任务", r.text);
+    var out = r.text;
+    if (signError) out += "\n签到失败：" + signError;
+    notifyAndDone("小黑盒每日任务", out);
   }).catch(function (err) {
     notifyAndDone("小黑盒每日任务失败", (err && err.message) ? err.message : String(err));
   });
