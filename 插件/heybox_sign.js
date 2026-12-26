@@ -6,10 +6,10 @@
 var HEYBOX_STORE_KEY = "heybox_auth_v1";
 var HEYBOX_LAST_KEY = "heybox_last_result";
 var HEYBOX_API = "https://api.xiaoheihe.cn";
-var HEYBOX_UA = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko) Chrome/41.0.2272.118 Safari/537.36 ApiMaxJia/1.0";
-var HEYBOX_APP_VERSION = "1.3.402";
-var HEYBOX_APP_BUILD = "1155";
-var HEYBOX_OS_VERSION = "12";
+var HEYBOX_UA = "xiaoheihe/1.3.408 (com.max.xiaoheihe; build:1939; iOS 27.0.1) Alamofire/5.9.0";
+var HEYBOX_APP_VERSION = "1.3.408";
+var HEYBOX_APP_BUILD = "1939";
+var HEYBOX_OS_VERSION = "27.0.1";
 
 // ---------------- BigInt 64-bit helpers ----------------
 var U64_MASK = BigInt("0xffffffffffffffff");
@@ -288,31 +288,34 @@ function notifyAndDone(title, body) {
 function buildHeaders(auth) {
   return {
     "User-Agent": HEYBOX_UA,
-    "Accept": "application/json",
+    "Accept": "*/*",
+    "Accept-Language": "zh-Hans-CN;q=1.0",
     "Referer": "http://api.maxjia.com/",
     "Cookie": "pkey=" + auth.pkey + "; x_xhh_tokenid=" + auth.tokenid
   };
 }
 
 function buildParams(auth, path, sig) {
+  // 参数顺序/字段对齐 iOS App（xiaoheihe 1.3.408）真实签到请求
   return {
-    heybox_id: auth.heybox_id,
-    imei: auth.device_id,
-    device_info: "HBP-AL00",
-    os_type: "Android",
-    x_os_type: "Android",
-    x_client_type: "mobile",
-    os_version: HEYBOX_OS_VERSION,
+    _time: sig._time,
+    lang: "zh-cn",
+    device_info: "iPhone15Pro",
     version: HEYBOX_APP_VERSION,
-    build: HEYBOX_APP_BUILD,
-    dw: "360",
-    channel: "heybox",
+    heybox_id: auth.heybox_id,
+    os_type: "iOS",
+    dw: "393",
     x_app: "heybox",
+    _rnd: sig._rnd,
+    hkey: sig.hkey,
+    os_version: HEYBOX_OS_VERSION,
+    device_id: auth.device_id,
+    x_client_type: "mobile",
     time_zone: "Asia/Shanghai",
     nonce: sig.nonce,
-    hkey: sig.hkey,
-    _time: sig._time,
-    _rnd: sig._rnd
+    x_os_type: "iOS",
+    build: HEYBOX_APP_BUILD,
+    channel: "heybox"
   };
 }
 
